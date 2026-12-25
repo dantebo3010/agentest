@@ -155,6 +155,7 @@ Another check in the same batch uses the next free ID (`NT-045`, then `NT-046`).
 
 The pattern is two tiny example traces and one existing check: `tests/fixtures/contribute/`
 (`order_ok` passes `T2-001`, `order_bad` fails it) and `tests/test_contribute_trace.py`.
+For a new pair, add your test in its own file, `tests/contribute/test_<check_id_lower>.py` (for example `tests/contribute/test_ma_013.py`), using `assert_trace_pair` from `tests/contribute/_helpers.py`; see [tests/contribute/README.md](tests/contribute/README.md). The older tests in `tests/test_contribute_trace.py` stay where they are.
 Copy that shape. Do not start by editing a rule.
 The executable path is [walkthrough 1](docs/walkthroughs/01-verify-before-acting.md#sanitized-trace-then-the-fixed-trace):
 run `T2-001` on `order_bad`, read the detail, then run the same check on `order_ok`.
@@ -203,15 +204,35 @@ python -m pytest -q tests/test_contribute_trace.py
 ```
 
 1. Copy `tests/fixtures/contribute/order_bad` to `tests/fixtures/contribute/<your_case>` and change the trace (example ids only).
-2. Add a test in `tests/test_contribute_trace.py` that asserts the verdict you expect for one check ID.
-3. Run `python -m pytest -q tests/test_contribute_trace.py`, then the full `python -m pytest -q`.
-4. Add a short file under [`changelog.d/`](changelog.d/README.md) and commit with a sign-off: `git commit -s`.
+2. Add your test in its own file, `tests/contribute/test_<check_id_lower>.py`, named for the check ID (for example `tests/contribute/test_t2_001.py`). Copy that example and call `assert_trace_pair` from `tests/contribute/_helpers.py` to assert the verdict you expect. Leave `tests/test_contribute_trace.py` as it is.
+3. Run `python -m pytest -q tests/contribute`, then the full `python -m pytest -q`.
+4. Add a short file under [`changelog.d/`](changelog.d/README.md), named for the check and a short slug (for example `changelog.d/ma-013-escalation.md`), and commit with a sign-off: `git commit -s`.
    Each line in that file must start with `- `, for example `- **Tests:** add a pass/fail trace pair for T5-015 (#1018).`; otherwise `tests/test_changelog_fragments.py` fails in CI.
 5. Open a pull request against `main` that names the check ID.
 
 Prefer to try agentest outside this repo first? [agentest-starter](https://github.com/srpadmanabhuni/agentest-starter) is a
 template repo with an example agent, a run script and a CI workflow. A New test (`NT-044` onward) follows [Add a New test](#add-a-new-test). Stuck? Ask in
 [Discussions](https://github.com/srpadmanabhuni/agentest/discussions) or pick a `good first issue`.
+
+## Run agentest on your own agent repo in CI
+
+Once your first pull request is in, the next useful step is to run the same checks on your own agent's recorded traces, on every push and pull request. Save this as `.github/workflows/agentest.yml` in your agent repository:
+
+```yaml
+name: agentest
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  agentest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: srpadmanabhuni/agentest-action@v1
+        with:
+          otlp: traces/*.otlp.jsonl
+```
+
+Point `otlp:` at your recorded OpenTelemetry GenAI traces. The step fails the job when any check returns `fail`, and the job summary shows the report. It runs offline, with no model calls and no API keys. Inputs such as an A2A AgentCard, an MCP tools list, agent folders and report formats are in the [GitHub Action guide](docs/developers/GITHUB-ACTION.md). Try it on your own agent and tell us what it caught or missed in [Discussions](https://github.com/srpadmanabhuni/agentest/discussions).
 
 ## Label traces (no code needed)
 
